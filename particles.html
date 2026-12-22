@@ -97,21 +97,22 @@
       .rules { display: grid; gap: 3px; }
       .rules .corner { place-self: center; color: var(--muted); font-size: 11px; }
       .rules .dot { width: 11px; height: 11px; border-radius: 50%; place-self: center; }
-      .rule {
-        display: grid;
-        place-items: center;
-        height: 32px;
-        border-radius: 6px;
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-        cursor: ns-resize;
-        touch-action: none;
-        user-select: none;
-        -webkit-user-select: none;
-      }
-      .rule:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
-      .says .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
-      .says { min-height: 36px; margin: 8px 0 10px; color: var(--muted); font-size: 12px; }
+      .rule { height: 34px; padding: 0; border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+      .rule:hover { border-color: rgba(255, 255, 255, 0.55); }
+      .rule[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 1px #fff; }
+
+      /* The selected entry */
+      .entry { margin: 10px 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, 0.05); font-size: 12px; }
+      .entry .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; vertical-align: -1px; }
+      .entry .top, .entry .ends { display: flex; justify-content: space-between; }
+      .entry .top output { font-variant-numeric: tabular-nums; }
+      .entry .ends { color: var(--muted); font-size: 11px; }
+      .entry .link { margin-top: 8px; white-space: normal; text-align: left; }
+      #strength { --fill: 0%; }
+      #strength::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgb(217 100 35), #33333d 50%, rgb(57 135 229)); }
+      #strength::-moz-range-track { background: linear-gradient(90deg, rgb(217 100 35), #33333d 50%, rgb(57 135 229)); }
+      #strength::-moz-range-progress { background: none; }
+
       .measured { margin: 12px 0; font-size: 12px; }
       .measured div { display: flex; justify-content: space-between; }
       .measured dt { color: var(--muted); }
@@ -215,7 +216,12 @@
           <button id="blast">blow up all</button>
         </div>
         <div class="rules" id="rules"></div>
-        <p class="says" id="says"></p>
+        <div class="entry">
+          <div class="top"><span id="says"></span><output id="value" for="strength"></output></div>
+          <input type="range" id="strength" min="-1" max="1" step="0.01" />
+          <div class="ends"><span>repels</span><span>no effect</span><span>attracts</span></div>
+          <button class="link" id="mirror"></button>
+        </div>
         <label class="slider"><span class="name">particles N <output></output></span><input type="range" id="count" min="200" max="3000" step="100" /></label>
         <label class="slider"><span class="name">types <output></output></span><input type="range" id="types" min="2" max="4" step="1" /></label>
         <label class="slider"><span class="name"><span>range R / r<sub>c</sub></span> <output></output></span><input type="range" id="reach" min="2.5" max="4.9" step="0.1" /></label>
@@ -318,47 +324,47 @@
         const dot = (type) => { const e = document.createElement("span"); e.className = "dot"; e.style.background = `var(--c${type})`; e.title = `type ${type + 1}`; return e; };
 
         const signed = (v) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(2);
-        const HELP = "Row is accelerated by column: positive attracts, negative repels. Drag an entry up or down to change it.";
         const acts = (v) => (v > 0 ? "attracted by" : v < 0 ? "repelled by" : "not affected by");
-        const sentence = (i, j) => `type ${i + 1} is ${acts(sim.rules[i * 4 + j])} type ${j + 1}, ${signed(sim.rules[i * 4 + j])}`;
 
+        // The entry that the slider changes: row i is accelerated by column j
+        const chosen = { i: 1, j: 0 };
         function drawRules() {
           const box = $("rules"), n = sim.types, corner = document.createElement("span");
           corner.className = "corner"; corner.textContent = "M";
           box.replaceChildren(corner);
           box.style.gridTemplateColumns = `18px repeat(${n}, 1fr)`;
           for (let j = 0; j < n; j++) box.append(dot(j));
-          for (let i = 0; i < n; i++) { box.append(dot(i)); for (let j = 0; j < n; j++) box.append(entry(i, j)); }
-          $("says").textContent = HELP;
+          for (let i = 0; i < n; i++) {
+            box.append(dot(i));
+            for (let j = 0; j < n; j++) {
+              const e = document.createElement("button");
+              e.className = "rule"; e.dataset.entry = i * 4 + j;
+              e.addEventListener("click", () => choose(i, j));
+              box.append(e);
+            }
+          }
+          choose(Math.min(chosen.i, n - 1), Math.min(chosen.j, n - 1));
           measure();
         }
-        function entry(i, j) {
-          const e = document.createElement("div"), k = i * 4 + j;
-          e.className = "rule"; e.tabIndex = 0;
-          e.setAttribute("role", "slider"); e.setAttribute("aria-valuemin", -1); e.setAttribute("aria-valuemax", 1); e.setAttribute("aria-label", `Effect of type ${j + 1} on type ${i + 1}`);
-          const show = () => {
-            const v = sim.rules[k];
-            e.textContent = signed(v);
-            e.style.background = `rgb(${v >= 0 ? "57 135 229" : "217 100 35"} / ${0.08 + 0.72 * Math.abs(v)})`;
-            e.setAttribute("aria-valuenow", v.toFixed(2)); e.setAttribute("aria-valuetext", sentence(i, j));
-          };
-          const say = () => {
-            $("says").replaceChildren(dot(i), ` is ${acts(sim.rules[k])} `, dot(j), ` ${signed(sim.rules[k])}`);
-            if (i !== j) $("says").append(", in return ", dot(j), ` is ${acts(sim.rules[j * 4 + i])} `, dot(i), ` ${signed(sim.rules[j * 4 + i])}`);
-          };
-          const set = (v) => { altered(); sim.rules[k] = Math.round(Math.min(Math.max(v, -1), 1) * 100) / 100; show(); say(); measure(); };
-          let grab = null;
-          e.addEventListener("pointerdown", (p) => { e.setPointerCapture(p.pointerId); grab = { y: p.clientY, v: sim.rules[k] }; say(); });
-          e.addEventListener("pointermove", (p) => { if (grab) set(grab.v + (grab.y - p.clientY) / 80); });
-          for (const end of ["pointerup", "pointercancel"]) e.addEventListener(end, () => { grab = null; });
-          e.addEventListener("pointerenter", say); e.addEventListener("focus", say);
-          e.addEventListener("keydown", (p) => {
-            const change = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[p.key];
-            if (change) { p.preventDefault(); set(sim.rules[k] + change); }
-          });
-          show();
-          return e;
+        function choose(i, j) { chosen.i = i; chosen.j = j; showRules(); }
+        function showRules() {
+          const { i, j } = chosen, v = sim.rules[i * 4 + j], back = sim.rules[j * 4 + i];
+          for (const e of $("rules").querySelectorAll(".rule")) {
+            const k = +e.dataset.entry, w = sim.rules[k], on = Math.floor(k / 4), by = k % 4;
+            e.textContent = signed(w);
+            e.style.background = `rgb(${w >= 0 ? "57 135 229" : "217 100 35"} / ${0.08 + 0.72 * Math.abs(w)})`;
+            e.setAttribute("aria-pressed", on === i && by === j);
+            e.setAttribute("aria-label", `type ${on + 1} is ${acts(w)} type ${by + 1}, ${signed(w)}`);
+          }
+          $("says").replaceChildren(dot(i), ` is ${acts(v)} `, dot(j));
+          $("value").textContent = signed(v);
+          $("strength").value = v;
+          $("strength").setAttribute("aria-label", `Effect of type ${j + 1} on type ${i + 1}`);
+          $("mirror").style.visibility = i === j ? "hidden" : "";
+          $("mirror").replaceChildren("in return ", dot(j), ` is ${acts(back)} `, dot(i), ` ${signed(back)}`);
         }
+        $("strength").addEventListener("input", () => { altered(); sim.rules[chosen.i * 4 + chosen.j] = +$("strength").value; showRules(); measure(); });
+        $("mirror").addEventListener("click", () => choose(chosen.j, chosen.i));
 
         function measure() {
           $("odd").textContent = sim.oneSidedness().toFixed(2);
