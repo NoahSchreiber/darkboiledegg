@@ -820,7 +820,7 @@ const Monet = (() => {
         if (![...this.belowFramebuffers, ...this.amountFramebuffers].includes(null)) break;
         this.release();
       }
-      if (!this.below) throw new Error("the graphics card can't hold a canvas this big");
+      if (!this.below) throw new Error("The graphics card does not support a canvas of this size");
       this.paper = paper;
       for (const copy of [0, 1]) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.belowFramebuffers[copy]);
@@ -986,12 +986,12 @@ const Monet = (() => {
   // strokes vary in color (variation), the impressionist color shift, how well strokes cover (hiding) and how much
   // they blend into the wet paint underneath (wetness)
   const PASSES = [
-    { name: "base color masses", placement: "cover", width: 0.02735, length: 1.016, threshold: 0, entropyGap: 0, rounds: 1, variation: 10.06, shift: 0.4, hiding: 1.007, wetness: 0.815 },
-    { name: "light and shadow", placement: "needed", width: 0.01666, length: 1.974, threshold: 8, entropyGap: 1.0, rounds: 2, variation: 4, shift: 1.0, hiding: 2.0, wetness: 0.795 },
-    { name: "medium forms", placement: "needed", width: 0.01003, length: 3.0, threshold: 5.45, entropyGap: 0.75, rounds: 2, variation: 5, shift: 0.8, hiding: 2.5, wetness: 0.558 },
-    { name: "broken color", placement: "broken", width: 0.00676, length: 2.721, threshold: 3, entropyGap: 0.5, rounds: 2, variation: 9, shift: 0.8, hiding: 2.5, wetness: 0.393 },
-    { name: "fine structure", placement: "detail", width: 0.00349, length: 2.169, threshold: 2.92, entropyGap: 0.175, rounds: 2, variation: 16.3, shift: 0.8, hiding: 0.712, wetness: 0.146 },
-    { name: "highlights and accents", placement: "highlight", width: 0.00341, length: 1.925, threshold: 0, entropyGap: 0, rounds: 1, variation: 4, shift: 1.0, hiding: 6.605, wetness: 0.094 },
+    { name: "Main areas of color", placement: "cover", width: 0.02735, length: 1.016, threshold: 0, entropyGap: 0, rounds: 1, variation: 10.06, shift: 0.4, hiding: 1.007, wetness: 0.815 },
+    { name: "Light and shadow", placement: "needed", width: 0.01666, length: 1.974, threshold: 8, entropyGap: 1.0, rounds: 2, variation: 4, shift: 1.0, hiding: 2.0, wetness: 0.795 },
+    { name: "Medium forms", placement: "needed", width: 0.01003, length: 3.0, threshold: 5.45, entropyGap: 0.75, rounds: 2, variation: 5, shift: 0.8, hiding: 2.5, wetness: 0.558 },
+    { name: "Broken color", placement: "broken", width: 0.00676, length: 2.721, threshold: 3, entropyGap: 0.5, rounds: 2, variation: 9, shift: 0.8, hiding: 2.5, wetness: 0.393 },
+    { name: "Fine structure", placement: "detail", width: 0.00349, length: 2.169, threshold: 2.92, entropyGap: 0.175, rounds: 2, variation: 16.3, shift: 0.8, hiding: 0.712, wetness: 0.146 },
+    { name: "Highlights and accents", placement: "highlight", width: 0.00341, length: 1.925, threshold: 0, entropyGap: 0, rounds: 1, variation: 4, shift: 1.0, hiding: 6.605, wetness: 0.094 },
   ];
   // Passes that only paint where something is still missing
   const NEEDS = ["needed", "broken", "detail"];
@@ -1085,7 +1085,7 @@ const Monet = (() => {
       this.smallestShrink = Math.max(1, Math.round(Math.sqrt(canvas.width * canvas.height / 200000)));
 
       // Shown while painting
-      this.stage = "looking at the picture";
+      this.stage = "Analyzing the picture";
       this.passIndex = -1;
       this.progress = 0;
       this.strokes = 0;

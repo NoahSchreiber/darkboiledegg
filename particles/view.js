@@ -10,6 +10,7 @@ class View {
   static PARTS = 29;            // of a thread
   static PULL_PARTS = 18;       // of a pull
   static LEVELS = 6;            // of the glow
+  static GLITTER = 40000;       // pieces at the same time, new ones replace the oldest
 
   constructor(canvas) {
     const gl = this.gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
@@ -19,7 +20,7 @@ class View {
     this.empty = gl.createVertexArray();
     this.programs = {
       field: this.program(FIELD_VS, FIELD_FS), haze: this.program(SCREEN_VS, HAZE_FS), particles: this.program(PARTICLE_VS, PARTICLE_FS),
-      threads: this.program(THREAD_VS, THREAD_FS), pulls: this.program(PULL_VS, PULL_FS), down: this.program(SCREEN_VS, DOWN_FS), up: this.program(SCREEN_VS, UP_FS), post: this.program(SCREEN_VS, POST_FS),
+      threads: this.program(THREAD_VS, THREAD_FS), pulls: this.program(PULL_VS, PULL_FS), down: this.program(SCREEN_VS, DOWN_FS), up: this.program(SCREEN_VS, UP_FS), glitter: this.program(GLITTER_VS, GLITTER_FS), post: this.program(SCREEN_VS, POST_FS),
     };
     this.field = this.target(View.FIELD * View.TILES, View.FIELD * View.TILES);
     this.data = gl.createTexture();
@@ -28,7 +29,27 @@ class View {
     this.pullBuffer = gl.createBuffer(); this.pullArray = gl.createVertexArray();
     gl.bindVertexArray(this.pullArray); gl.bindBuffer(gl.ARRAY_BUFFER, this.pullBuffer);
     for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i, 1); }
+    this.glitterBuffer = gl.createBuffer(); this.glitterArray = gl.createVertexArray(); this.glitterNext = 0; this.glitterEnd = -1;
+    gl.bindVertexArray(this.glitterArray); gl.bindBuffer(gl.ARRAY_BUFFER, this.glitterBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(View.GLITTER * 8).fill(-1e3), gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); }
     gl.bindVertexArray(null);
+  }
+
+  // Throws glitter from the particles of a cluster, in their colors
+  burst(sim, list, middle, pieces, now) {
+    const gl = this.gl, n = Math.min(pieces, View.GLITTER), a = new Float32Array(n * 8), W = Sim.WORLD;
+    for (let k = 0; k < n; k++) {
+      const i = list[k % list.length], p = [sim.x[i], sim.y[i], sim.z[i]], out = p.map((q, m) => Sim.wrap(q - middle[m], W)), far = Math.hypot(...out) || 1;
+      const h = Math.random() * 2 - 1, turn = Math.random() * 2 * Math.PI, r = Math.sqrt(1 - h * h), any = [r * Math.cos(turn), h, r * Math.sin(turn)], speed = 3 + 13 * Math.random() ** 1.5;
+      for (let m = 0; m < 3; m++) { a[k * 8 + m] = middle[m] + out[m]; a[k * 8 + 4 + m] = (any[m] + 0.6 * out[m] / far) * speed; }
+      a[k * 8 + 3] = now; a[k * 8 + 7] = sim.type[i] + Math.random() * 0.999;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.glitterBuffer);
+    const first = Math.min(n, View.GLITTER - this.glitterNext);
+    gl.bufferSubData(gl.ARRAY_BUFFER, this.glitterNext * 32, a.subarray(0, first * 8));
+    if (first < n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, a.subarray(first * 8));
+    this.glitterNext = (this.glitterNext + n) % View.GLITTER; this.glitterEnd = now + 4;
   }
 
   program(vertex, fragment) {
@@ -51,7 +72,8 @@ class View {
     for (const k in values) {
       const u = at[k], v = values[k];
       if (!u) continue;
-      if (u.type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(u.place, false, v);
+      if (k === "uColors[0]") gl.uniform3fv(u.place, v);
+      else if (u.type === gl.FLOAT_MAT4) gl.uniformMatrix4fv(u.place, false, v);
       else if (u.type === gl.FLOAT_VEC2) gl.uniform2fv(u.place, v);
       else if (u.type === gl.FLOAT_VEC3) gl.uniform3fv(u.place, v);
       else if (u.type === gl.FLOAT) gl.uniform1f(u.place, v);
@@ -82,14 +104,15 @@ class View {
     this.textures = [this.image, this.haze, ...this.glow];
   }
 
-  draw(sim, camera, seconds) {
+  // colors: 4 types, threads, tips, haze as numbers 0..1. now: seconds that never jump back, for the glitter
+  draw(sim, camera, seconds, colors, now) {
     const gl = this.gl, n = sim.count, { width: w, height: h } = this;
     this.upload(sim);
     const f = 1 / Math.tan(camera.angle / 2), near = 0.1, far = 300;
     const { eye, right, up, back } = camera, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const view = [right[0], up[0], back[0], 0, right[1], up[1], back[1], 0, right[2], up[2], back[2], 0, -dot(right, eye), -dot(up, eye), -dot(back, eye), 1];
     const projection = [f * h / w, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
-    const all = { view, projection, viewPos: eye, uViewport: [w, h], uTime: seconds, TYPES: sim.types, COUNT: n, uBehind: sim.behind, uReach: sim.reach * Sim.CORE, uData: 0, uField: 1 };
+    const all = { view, projection, viewPos: eye, uViewport: [w, h], uTime: seconds, TYPES: sim.types, COUNT: n, uBehind: sim.behind, uReach: sim.reach * Sim.CORE, uData: 0, uField: 1, uNow: now, "uColors[0]": colors.slice(0, 4).flat(), uThread: colors[4], uTip: colors[5], uHazeColor: colors[6] };
     const rules = new Float32Array(16);
     for (let acting = 0; acting < 4; acting++) for (let on = 0; on < 4; on++) rules[acting * 4 + on] = acting < sim.types && on < sim.types ? sim.rules[on * 4 + acting] : 0;
 
@@ -111,6 +134,12 @@ class View {
     if (sim.pullCount) {
       gl.bindVertexArray(this.pullArray);
       this.use("pulls", all); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (View.PULL_PARTS + 1) * 2, sim.pullCount);
+      gl.bindVertexArray(this.empty);
+    }
+
+    if (now < this.glitterEnd) {
+      gl.bindVertexArray(this.glitterArray);
+      this.use("glitter", all); gl.drawArrays(gl.POINTS, 0, View.GLITTER);
       gl.bindVertexArray(this.empty);
     }
 
@@ -157,10 +186,8 @@ const float WORLD = ${Sim.WORLD}.0, CORE = ${Sim.CORE};
 vec4 placeAndType(int i) { return texelFetch(uData, ivec2(i % ${View.ROW}, i / ${View.ROW}), 0); }
 vec4 velocityAndCrowd(int i) { return texelFetch(uData, ivec2(i % ${View.ROW}, i / ${View.ROW} + textureSize(uData, 0).y / 2), 0); }
 vec3 drawnPlace(int i) { return placeAndType(i).xyz - velocityAndCrowd(i).xyz * uBehind; }
-vec3 typeColor(float type, float saturation) {
-    vec3 p = abs(fract(vec3(type / float(TYPES)) + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
-    return mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), saturation);
-}
+uniform vec3 uColors[4];
+vec3 typeColor(float type, float saturation) { vec3 c = uColors[int(type + 0.5)]; return mix(vec3(max(c.r, max(c.g, c.b))), c, saturation); }
 // The world wraps around. Everything fades at its edge, so nothing jumps
 float inside(vec3 p) { vec3 a = abs(p); return 1.0 - smoothstep(WORLD * 0.5 - 2.5, WORLD * 0.5, max(a.x, max(a.y, a.z))); }
 `;
@@ -218,6 +245,7 @@ void main() {
 const HAZE_FS = COMMON + FIELD_READ + `
 in vec2 uv;
 out vec4 color;
+uniform vec3 uHazeColor;
 void main() {
     vec3 ray = normalize(transpose(mat3(view)) * vec3((uv * 2.0 - 1.0) / vec2(projection[0][0], projection[1][1]), -1.0));
     vec3 a = (-WORLD * 0.5 - viewPos) / ray, b = (WORLD * 0.5 - viewPos) / ray, low = min(a, b), high = max(a, b);
@@ -227,7 +255,7 @@ void main() {
         float s = min(length(field(viewPos + ray * t)) / sqrt(float(TYPES)) / 18.056, 1.5);
         glow += s * s * s * size * (1.0 - t / 45.0);
     }
-    color = vec4(glow * vec3(0.8, 0.12, 0.42) * 0.281, 1.0);
+    color = vec4(glow * uHazeColor * 0.281, 1.0);
 }`;
 
 const PARTICLE_VS = COMMON + `
@@ -254,6 +282,7 @@ const THREAD_VS = COMMON + FIELD_READ + `
 out vec2 at;
 flat out float bright, phase;
 flat out vec3 threadColor, tipColor;
+uniform vec3 uThread, uTip;
 const int PARTS = ${View.PARTS};
 float hash(int n) { uint x = uint(n) * 747796405u + 2891336453u; x = ((x >> ((x >> 28) + 4u)) ^ x) * 277803737u; return float((x >> 22) ^ x) / 4294967295.0; }
 vec3 slope(vec3 p, int t) {
@@ -291,7 +320,7 @@ void main() {
     vec3 across = cross(dir, viewPos - before), color = typeColor(float(t), 0.85);
     at = vec2(along, side);
     bright *= smoothstep(1.0, 4.0, away) * pow(wide / drawn, 0.6);
-    threadColor = mix(vec3(0.24, 0.16, 0.85), color * color, 0.34); tipColor = mix(vec3(1.0, 0.16, 0.45), color * color, 0.506);
+    threadColor = mix(uThread, color * color, 0.34); tipColor = mix(uTip, color * color, 0.506);
     gl_Position = projection * view * vec4(before + across / max(length(across), 1e-6) * side * drawn, 1.0);
 }`;
 const THREAD_FS = `
@@ -355,6 +384,39 @@ void main() {
     float ball = length(vec2((at.x - 0.93) / 0.07, at.y));
     c = c * (1.0 - smoothstep(0.9, 1.0, at.x)) + vec3(1.0, 0.95, 0.8) * share * 5.0 * exp(-ball * ball * 4.0);
     result = vec4(c * bright * 2.484, 1.0);
+}`;
+
+// Flakes that are slowed down by the air, sink and turn. Whenever one faces the camera, it flashes
+const GLITTER_VS = COMMON + `
+layout(location = 0) in vec4 from;      // place, time
+layout(location = 1) in vec4 speed;     // velocity, type + random number
+uniform float uNow;
+flat out vec3 color;
+flat out float flash;
+float hash(float n) { return fract(sin(n * 78.233) * 43758.5453); }
+void main() {
+    float age = uNow - from.w, own = fract(speed.w), life = 1.4 + 2.2 * hash(own + 0.31), left = 1.0 - age / life;
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; color = vec3(0.0); flash = 0.0;
+    if (age < 0.0 || left <= 0.0) return;
+    vec3 p = from.xyz + speed.xyz * (1.0 - exp(-1.7 * age)) / 1.7 - vec3(0.0, 0.35 * age * age, 0.0);
+    p += 0.12 * age * sin(age * (2.0 + 3.0 * own) + vec3(0.0, 2.1, 4.2) + own * 40.0);
+    flash = pow(abs(sin(age * mix(3.0, 9.0, hash(own + 0.77)) + own * 60.0)), 14.0);
+    vec4 c = view * vec4(p, 1.0);
+    float wide = mix(0.018, 0.045, hash(own + 0.11)) * (0.8 + 2.0 * flash) * projection[1][1] * uViewport.y / max(-c.z, 0.1);
+    vec3 mine = typeColor(floor(speed.w), 0.85);
+    color = mix(mine * mine, vec3(1.0, 0.97, 0.9), 0.45 * flash) * (0.5 + 8.0 * flash) * smoothstep(0.0, 0.35, left) * min(wide * wide / 5.0, 1.0) * smoothstep(0.5, 2.0, -c.z);
+    gl_Position = projection * c;
+    gl_PointSize = clamp(wide, 2.5, 32.0);
+}`;
+const GLITTER_FS = `
+flat in vec3 color;
+flat in float flash;
+out vec4 result;
+void main() {
+    vec2 p = abs(gl_PointCoord * 2.0 - 1.0);
+    float r = length(p), flake = exp(-r * r * 9.0), star = exp(-p.x * p.y * 110.0) * max(1.0 - r, 0.0);
+    if (r > 1.0) discard;
+    result = vec4(color * (flake + 0.8 * flash * star), 1.0);
 }`;
 
 const DOWN_FS = `

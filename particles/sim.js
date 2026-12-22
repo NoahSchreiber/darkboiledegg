@@ -152,6 +152,38 @@ class Sim {
     }
   }
 
+  // All particles connected to this one by steps of at most 1.5 core radii
+  cluster(from, seen = new Uint8Array(this.count)) {
+    const { x, y, z, count } = this, W = Sim.WORLD, link = (1.5 * Sim.CORE) ** 2, list = [from];
+    seen[from] = 1;
+    for (let k = 0; k < list.length; k++) {
+      const i = list[k];
+      for (let j = 0; j < count; j++) {
+        if (seen[j]) continue;
+        const dx = Sim.wrap(x[j] - x[i], W), dy = Sim.wrap(y[j] - y[i], W), dz = Sim.wrap(z[j] - z[i], W);
+        if (dx * dx + dy * dy + dz * dz < link) { seen[j] = 1; list.push(j); }
+      }
+    }
+    return list;
+  }
+  static wrap(d, W) { return d > W / 2 ? d - W : d < -W / 2 ? d + W : d; }
+
+  // An impulse away from the middle of the cluster. The forces stay as they are. Returns the middle
+  explode(list) {
+    const { x, y, z, vx, vy, vz } = this, W = Sim.WORLD, a = list[0], middle = [0, 0, 0], at = [x, y, z], v = [vx, vy, vz];
+    for (const i of list) for (let k = 0; k < 3; k++) middle[k] += Sim.wrap(at[k][i] - at[k][a], W) / list.length;
+    for (let k = 0; k < 3; k++) middle[k] += at[k][a];
+    for (const i of list) {
+      const out = at.map((p, k) => Sim.wrap(p[i] - middle[k], W)), far = Math.hypot(...out) || 1, speed = 2000 + 2500 * Math.random();
+      for (let k = 0; k < 3; k++) {
+        const kick = (out[k] / far + (Math.random() - 0.5) * 0.9) * speed;
+        v[k][i] += kick;
+        at[k][i] += kick * this.behind;       // so that the drawn place doesn't jump
+      }
+    }
+    return middle;
+  }
+
   // The strongest pulls on each particle, for the picture. 8 numbers each: particle, neighbour, force, fade, bend x, y, z, one-sidedness
   findPulls() {
     this.sort();

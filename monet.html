@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Monet</title>
-    <meta name="description" content="Drop in a picture and Monet paints it in oil, stroke by stroke." />
+    <meta name="description" content="Renders a picture as an oil painting in the manner of Claude Monet, stroke by stroke." />
     <style>
       :root {
         --bg: #0d0c0b;
@@ -342,7 +342,7 @@
     <main class="studio">
       <header class="intro">
         <h1>monet</h1>
-        <p>Drop in a picture and Monet paints it in oil, stroke by stroke: big color masses first, then light and shadow, broken color and the last highlights.</p>
+        <p>Renders a picture as an oil painting in the manner of Claude Monet, stroke by stroke: first the main areas of color, then light and shadow, broken color and highlights.</p>
         <div class="palette" id="palette"></div>
       </header>
 
@@ -354,12 +354,12 @@
           </div>
           <div class="drop" id="drop">
             <div class="blobs" id="blobs"></div>
-            <h2><span class="pointer-only">drop a picture here</span><span class="touch-only">pick a picture</span></h2>
+            <h2><span class="pointer-only">Drop a picture here</span><span class="touch-only">Select a picture</span></h2>
             <div class="buttons">
-              <button class="primary" id="drop-choose">choose a picture</button>
-              <button id="example">paint the evil egg</button>
+              <button class="primary" id="drop-choose">Choose a picture</button>
+              <button id="example">Use the sample picture</button>
             </div>
-            <p class="pointer-only">you can also paste one</p>
+            <p class="pointer-only">Pasting from the clipboard also works.</p>
           </div>
           <div class="status" id="status" hidden>
             <span id="stage-name"></span>
@@ -372,80 +372,80 @@
 
       <aside class="controls">
         <div class="buttons">
-          <button class="primary" id="choose">new picture</button>
-          <button id="pause" disabled>pause</button>
-          <button id="again" disabled>paint again</button>
+          <button class="primary" id="choose">New picture</button>
+          <button id="pause" disabled>Pause</button>
+          <button id="again" disabled>Repaint</button>
         </div>
-        <button class="peek" id="peek" disabled>hold to see the original</button>
+        <button class="peek" id="peek" disabled>Hold to view the original</button>
 
-        <h3>how he paints</h3>
+        <h3>Technique</h3>
         <label class="slider">
-          <span class="name">speed</span>
+          <span class="name">Speed</span>
           <input type="range" min="0" max="1" step="0.01" data-setting="speed" />
-          <span class="ends"><span>slow</span><span>instant</span></span>
+          <span class="ends"><span>Slow</span><span>Instant</span></span>
         </label>
         <label class="slider">
-          <span class="name">brush</span>
+          <span class="name">Brush</span>
           <input type="range" min="0" max="1" step="0.01" data-setting="brush" />
-          <span class="ends"><span>fine</span><span>bold</span></span>
+          <span class="ends"><span>Fine</span><span>Broad</span></span>
         </label>
         <label class="slider">
-          <span class="name">detail</span>
+          <span class="name">Detail</span>
           <input type="range" min="0" max="1" step="0.01" data-setting="detail" />
-          <span class="ends"><span>loose</span><span>precise</span></span>
+          <span class="ends"><span>Loose</span><span>Precise</span></span>
         </label>
         <label class="slider">
-          <span class="name">color</span>
+          <span class="name">Color</span>
           <input type="range" min="0" max="1" step="0.01" data-setting="color" />
-          <span class="ends"><span>true to life</span><span>impressionist</span></span>
+          <span class="ends"><span>Natural</span><span>Impressionist</span></span>
         </label>
         <label class="slider">
-          <span class="name">paint</span>
+          <span class="name">Paint</span>
           <input type="range" min="0" max="1" step="0.01" data-setting="wetness" />
-          <span class="ends"><span>dry layers</span><span>wet in wet</span></span>
+          <span class="ends"><span>Dry layers</span><span>Wet-on-wet</span></span>
         </label>
 
-        <h3>canvas <small>for the next painting</small></h3>
+        <h3>Canvas <small>applies to the next painting</small></h3>
         <div class="choices papers" role="radiogroup" aria-label="paper">
-          <label><input type="radio" name="paper" value="white" data-setting="paper" /><span class="swatch" data-paper="white"></span><span>white</span></label>
-          <label><input type="radio" name="paper" value="cream" data-setting="paper" /><span class="swatch" data-paper="cream"></span><span>cream</span></label>
-          <label><input type="radio" name="paper" value="grey" data-setting="paper" /><span class="swatch" data-paper="grey"></span><span>grey</span></label>
-          <label><input type="radio" name="paper" value="black" data-setting="paper" /><span class="swatch" data-paper="black"></span><span>black</span></label>
+          <label><input type="radio" name="paper" value="white" data-setting="paper" /><span class="swatch" data-paper="white"></span><span>White</span></label>
+          <label><input type="radio" name="paper" value="cream" data-setting="paper" /><span class="swatch" data-paper="cream"></span><span>Cream</span></label>
+          <label><input type="radio" name="paper" value="grey" data-setting="paper" /><span class="swatch" data-paper="grey"></span><span>Grey</span></label>
+          <label><input type="radio" name="paper" value="black" data-setting="paper" /><span class="swatch" data-paper="black"></span><span>Black</span></label>
         </div>
         <div class="choices sizes" role="radiogroup" aria-label="size">
-          <label><input type="radio" name="size" value="small" data-setting="size" /><span class="pill">small</span></label>
-          <label><input type="radio" name="size" value="medium" data-setting="size" /><span class="pill">medium</span></label>
-          <label><input type="radio" name="size" value="large" data-setting="size" /><span class="pill">large</span></label>
+          <label><input type="radio" name="size" value="small" data-setting="size" /><span class="pill">Small</span></label>
+          <label><input type="radio" name="size" value="medium" data-setting="size" /><span class="pill">Medium</span></label>
+          <label><input type="radio" name="size" value="large" data-setting="size" /><span class="pill">Large</span></label>
         </div>
 
-        <h3>extras</h3>
+        <h3>Options</h3>
         <label class="toggle">
           <input type="checkbox" data-setting="sound" />
           <span class="switch"></span>
-          <span>splat sounds</span>
+          <span>Sound effects</span>
         </label>
         <label class="toggle">
           <input type="checkbox" data-setting="video" />
           <span class="switch"></span>
-          <span>record a video<small>of the next painting, with its sounds</small></span>
+          <span>Record a video<small>of the next painting, including sound</small></span>
         </label>
 
         <div class="buttons downloads">
-          <button id="save-image" disabled>save painting</button>
-          <button id="save-video" hidden>save video</button>
+          <button id="save-image" disabled>Save painting</button>
+          <button id="save-video" hidden>Save video</button>
         </div>
 
         <p class="footnote">
-          Every stroke is a real mix of Monet's eight paints, simulated wavelength by wavelength on your graphics card.
-          Your picture never leaves your computer.
-          <button class="link" id="reset">reset settings</button>
+          The color of each stroke is computed as a spectral mixture of eight pigments from Monet's palette.
+          Pictures are processed on this device and are not uploaded.
+          <button class="link" id="reset">Reset settings</button>
         </p>
       </aside>
     </main>
 
     <input type="file" id="file" accept="image/*" hidden />
 
-    <script src="monet/painter.js"></script>
+    <script src="monet/painter.js?v=2"></script>
     <script>
       (() => {
         "use strict";
@@ -479,7 +479,7 @@
           canvas = new Monet.PaintCanvas(element);
         } catch (error) {
           console.error(error);
-          $("drop").innerHTML = "<h2>Monet needs WebGL 2</h2><p>This browser doesn't offer it. A recent Chrome, Firefox, Safari or Edge does.</p>";
+          $("drop").innerHTML = "<h2>WebGL 2 is required</h2><p>This browser does not support it. Please use a current version of Chrome, Firefox, Safari or Edge.</p>";
           for (const button of document.querySelectorAll("button")) button.disabled = true;
           return;
         }
@@ -563,7 +563,7 @@
 
         function openFile(file) {
           if (!file || !file.type.startsWith("image/")) {
-            showNote("that isn't a picture");
+            showNote("This file is not a picture.");
             return;
           }
           openPicture(URL.createObjectURL(file), file.name.replace(/\.[^.]+$/, ""));
@@ -578,7 +578,7 @@
             photo.src = url;
             startPainting();
           };
-          image.onerror = () => showNote(crossOrigin ? "that picture can't be opened here, save it and drop the file" : "that picture can't be opened");
+          image.onerror = () => showNote(crossOrigin ? "This picture cannot be opened directly. Please save it and drop the file." : "This picture cannot be opened.");
           image.src = url;
         }
 
@@ -595,14 +595,14 @@
           try {
             reference = Monet.loadReference(picture.image, width, height);
           } catch (error) {
-            showNote("that picture can't be read, save it and drop the file");
+            showNote("This picture cannot be read. Please save it and drop the file.");
             return;
           }
           try {
             canvas.start(width, height, Monet.getPaperReflectance(values.paper));
           } catch (error) {
             painter = null;
-            showNote(values.size === "small" ? error.message : `${error.message}, try a smaller size`);
+            showNote(values.size === "small" ? `${error.message}.` : `${error.message}. Please choose a smaller size.`);
             return;
           }
           painter = new Monet.AutoPainter(canvas, reference, style, (share, pan) => splats.play(share, pan), Math.floor(Math.random() * 2 ** 32));
@@ -613,7 +613,7 @@
           frame.hidden = false;
           $("status").hidden = false;
           for (const id of ["pause", "again", "peek", "save-image"]) $(id).disabled = false;
-          $("pause").textContent = "pause";
+          $("pause").textContent = "Pause";
           $("again").classList.remove("nudge");
           layout();
           if (values.video) startRecording();
@@ -678,7 +678,7 @@
         $("pause").addEventListener("click", () => {
           if (!painter || painter.finished) return;
           painter.paused = !painter.paused;
-          $("pause").textContent = painter.paused ? "go on" : "pause";
+          $("pause").textContent = painter.paused ? "Resume" : "Pause";
         });
         $("again").addEventListener("click", startPainting);
 
@@ -721,7 +721,7 @@
         function startRecording() {
           // Records the painting as it appears on screen, with the splats when they are on
           if (!window.MediaRecorder || !element.captureStream) {
-            showNote("this browser can't record videos");
+            showNote("This browser does not support video recording.");
             return;
           }
           const stream = element.captureStream(30);
@@ -761,7 +761,7 @@
           let text, progress = painter.getOverallProgress();
           if (painter.finished) {
             const seconds = Math.round((finishedAt - startedAt) / 1000);
-            text = `finished · ${painter.strokes.toLocaleString("en")} strokes · ${seconds} s`;
+            text = `Finished · ${painter.strokes.toLocaleString("en")} strokes · ${seconds} s`;
           } else {
             text = painter.stage + (painter.paused ? " · paused" : "");
           }
@@ -786,7 +786,7 @@
           const frameTime = Math.min((now - last) / 1000, 0.1);
           last = now;
           if (canvas.lost) {
-            showNote("the graphics card needed a break, reload the page");
+            showNote("The connection to the graphics card was lost. Please reload the page.");
           } else {
             if (painter && !painter.finished) {
               painter.step(0.01, frameTime);
