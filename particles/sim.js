@@ -1,5 +1,6 @@
-// The physics of the 3D Particle Life engine, on the CPU.
-// Every particle pulls or pushes the others within its reach, depending on the two colors. Up close all of them push.
+// 3D Particle Life on the CPU. Acceleration of a particle of type i by one of type j at distance d, K = STRENGTH, c = CORE:
+//   c < d < R:  K * M[i][j] / d^2 towards it      d < c:  K * beta * c / d^3 away from it
+// M need not be symmetric, so momentum is not conserved. The same seed and settings always give the same run.
 "use strict";
 
 class Sim {
@@ -14,6 +15,17 @@ class Sim {
   static WEAKEST = 0.1;         // weaker pulls are not drawn
   static DENSITY = 5000 / 30 ** 3;
 
+  // Random numbers from a seed (mulberry32)
+  static random(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   constructor() {
     this.types = 4;
     this.reach = 4.9;           // in core radii
@@ -23,8 +35,9 @@ class Sim {
     this.behind = 0;            // how far the picture is behind the last step, for smooth motion
   }
 
-  start(count) {
-    const n = this.count = count, half = Math.cbrt(n / Sim.DENSITY) / 2, make = (k = 1) => new Float32Array(n * k);
+  // Uniform random places in a cube of fixed density, uniform random types, at rest
+  start(count, seed) {
+    const random = Sim.random(seed), n = this.count = count, half = Math.cbrt(n / Sim.DENSITY) / 2, make = (k = 1) => new Float32Array(n * k);
     this.x = make(); this.y = make(); this.z = make();
     this.vx = make(); this.vy = make(); this.vz = make();
     this.type = new Uint8Array(n); this.crowd = make();
@@ -37,16 +50,11 @@ class Sim {
     this.found = new Uint8Array(n); this.near = new Int32Array(n * keep); this.force = make(keep); this.way = make(keep * 3);
     this.pulls = new Float32Array(n * Sim.MOST_PULLS * 8); this.pullCount = 0;
     for (let i = 0; i < n; i++) {
-      this.x[i] = (Math.random() * 2 - 1) * half; this.y[i] = (Math.random() * 2 - 1) * half; this.z[i] = (Math.random() * 2 - 1) * half;
-      this.type[i] = Math.random() * this.types;
+      this.x[i] = (random() * 2 - 1) * half; this.y[i] = (random() * 2 - 1) * half; this.z[i] = (random() * 2 - 1) * half;
+      this.type[i] = random() * this.types;
     }
-    this.clock = 0;
+    this.clock = this.steps = 0;
     this.findPulls();
-  }
-
-  setTypes(types) {
-    this.types = types;
-    for (let i = 0; i < this.count; i++) this.type[i] = Math.random() * types;
   }
 
   // Runs the steps that fit into the elapsed time. A slow computer gets slow motion instead of a frozen page
@@ -55,7 +63,7 @@ class Sim {
     const begin = performance.now();
     let steps = 0;
     while (this.clock >= 1 / Sim.RATE) {
-      this.step(); steps++;
+      this.step(); steps++; this.steps++;
       this.clock -= 1 / Sim.RATE;
       if (performance.now() - begin > 14) this.clock = Math.min(this.clock, 0.99 / Sim.RATE);
     }
@@ -203,20 +211,20 @@ class Sim {
     this.pullCount = out / 8;
   }
 
-  // New random rules that promise something to look at: strong enough to hold groups together, and one color that chases another
-  randomRules() {
-    const { types, rules } = this, R = this.reach;
-    for (let tries = 0; tries < 500; tries++) {
-      for (let i = 0; i < 16; i++) rules[i] = Math.round((Math.random() * 2 - 1) * 100) / 100;
-      let hold = -1, chase = false;
-      for (let a = 0; a < types; a++) for (let b = 0; b <= a; b++) {
-        const p = rules[a * 5], q = rules[b * 5], m = (rules[a * 4 + b] + rules[b * 4 + a]) / 2, bend = p + q - 2 * m, s = bend < 0 ? Math.min(Math.max((q - m) / bend, 0), 1) : 0;
-        hold = Math.max(hold, p, q, s * s * p + 2 * s * (1 - s) * m + (1 - s) * (1 - s) * q);      // best mix of the two colors
-        if (rules[a * 4 + b] * rules[b * 4 + a] < -0.1) chase = true;
-      }
-      if (chase && hold * (R * R - 1) / 2 > 1.2 * this.repulsion) return;
-    }
+  // Every entry uniform in -1..1, rounded to two digits
+  randomRules(seed) {
+    const random = Sim.random(seed);
+    for (let i = 0; i < 16; i++) this.rules[i] = Math.round((random() * 2 - 1) * 100) / 100;
   }
+
+  // Share of M that breaks action = reaction: |M - M^T|^2 / (4 |M|^2), 0 symmetric to 1 antisymmetric
+  oneSidedness() {
+    let odd = 0, all = 0;
+    for (let i = 0; i < this.types; i++) for (let j = 0; j < this.types; j++) { const m = this.rules[i * 4 + j]; odd += (m - this.rules[j * 4 + i]) ** 2; all += m * m; }
+    return all ? odd / (4 * all) : 0;
+  }
+
+  meanNeighbours() { let sum = 0; for (let i = 0; i < this.count; i++) sum += this.crowd[i]; return sum / this.count; }
 }
 
 if (typeof module !== "undefined") module.exports = Sim;

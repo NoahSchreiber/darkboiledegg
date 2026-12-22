@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Particles</title>
-    <meta name="description" content="A few colors, a few rules about who likes whom, and little creatures appear." />
+    <meta name="description" content="Particle Life in 3D: particles with non-reciprocal forces between their types form clusters, some of which propel themselves." />
     <style>
       :root {
         --panel: rgba(8, 8, 14, 0.72);
@@ -55,9 +55,11 @@
         position: fixed;
         top: 16px;
         right: 16px;
-        width: 292px;
+        width: 316px;
         max-height: calc(100dvh - 32px);
         overflow: hidden auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--track) transparent;
         padding: 14px 18px 16px;
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -71,14 +73,14 @@
       h1 { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; font-size: 28px; line-height: 1; }
       .inside > p { color: var(--muted); font-size: 12px; margin: 10px 0 14px; }
 
-      .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+      .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
       button {
         font: inherit;
         color: var(--text);
         background: rgba(255, 255, 255, 0.06);
         border: 1px solid var(--line);
         border-radius: 999px;
-        padding: 6px 12px;
+        padding: 5px 10px;
         cursor: pointer;
         white-space: nowrap;
         touch-action: manipulation;
@@ -91,21 +93,33 @@
       button.link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; border-radius: 0; font-size: 12px; }
       button.link:hover { color: var(--text); }
 
-      /* Who likes whom: a disc pulls, a ring pushes, the size is the strength */
-      .rules { display: grid; gap: 4px; }
-      .rules .dot { width: 12px; height: 12px; border-radius: 50%; place-self: center; }
+      /* The matrix: blue attracts, orange repels */
+      .rules { display: grid; gap: 3px; }
+      .rules .corner { place-self: center; color: var(--muted); font-size: 11px; }
+      .rules .dot { width: 11px; height: 11px; border-radius: 50%; place-self: center; }
       .rule {
         display: grid;
         place-items: center;
-        height: 40px;
-        border-radius: 8px;
-        background: rgba(255, 255, 255, 0.06);
+        height: 32px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
         cursor: ns-resize;
         touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
       }
-      .rule:hover { background: rgba(255, 255, 255, 0.13); }
-      .rule span { border-radius: 50%; }
-      .says { min-height: 40px; margin: 8px 0 12px; color: var(--muted); font-size: 12px; }
+      .rule:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+      .says { min-height: 54px; margin: 8px 0 10px; color: var(--muted); font-size: 12px; }
+      .measured { margin: 12px 0; font-size: 12px; }
+      .measured div { display: flex; justify-content: space-between; }
+      .measured dt { color: var(--muted); }
+      details { margin-bottom: 12px; font-size: 12px; }
+      summary { cursor: pointer; }
+      details p, details ul { margin-top: 8px; color: var(--muted); }
+      details li { margin: 4px 0 0 14px; }
+      .law { color: var(--text) !important; }
+      .links { display: flex; justify-content: space-between; }
 
       .slider { display: block; margin-bottom: 8px; }
       .slider .name { display: flex; justify-content: space-between; }
@@ -172,7 +186,7 @@
     </script>
   </head>
   <body>
-    <canvas id="world" aria-label="Glowing particles that form moving groups"></canvas>
+    <canvas id="world" aria-label="3D view of the particles, their attractions and the clusters they form"></canvas>
 
     <nav class="site-nav" aria-label="Site">
       <a href="index.html">egg</a>
@@ -188,19 +202,53 @@
         <button id="toggle" aria-expanded="true" aria-controls="inside">hide</button>
       </div>
       <div class="inside" id="inside">
-        <p>Each color is pulled or pushed by the others. Nothing else is planned, the creatures just happen.</p>
+        <p>Particle Life in 3D. The acceleration between two particles depends only on their types and their distance.</p>
         <div class="buttons">
-          <button class="primary" id="random">new rules</button>
+          <button class="primary" id="random">random matrix</button>
+          <button id="fresh">new start</button>
           <button id="again">restart</button>
           <button id="pause">pause</button>
         </div>
         <div class="rules" id="rules"></div>
         <p class="says" id="says"></p>
-        <label class="slider"><span class="name">particles <output></output></span><input type="range" id="count" min="200" max="3000" step="100" /></label>
-        <label class="slider"><span class="name">colors <output></output></span><input type="range" id="types" min="2" max="4" step="1" /></label>
-        <label class="slider"><span class="name">how far they feel <output></output></span><input type="range" id="reach" min="2.5" max="4.9" step="0.1" /></label>
-        <label class="slider"><span class="name">personal space <output></output></span><input type="range" id="repulsion" min="3" max="9" step="0.01" /></label>
-        <button class="link" id="reset">back to the original world</button>
+        <label class="slider"><span class="name">particles N <output></output></span><input type="range" id="count" min="200" max="3000" step="100" /></label>
+        <label class="slider"><span class="name">types <output></output></span><input type="range" id="types" min="2" max="4" step="1" /></label>
+        <label class="slider"><span class="name"><span>range R / r<sub>c</sub></span> <output></output></span><input type="range" id="reach" min="2.5" max="4.9" step="0.1" /></label>
+        <label class="slider"><span class="name">core repulsion β <output></output></span><input type="range" id="repulsion" min="3" max="9" step="0.01" /></label>
+        <dl class="measured">
+          <div><dt>one-sidedness of M</dt><dd id="odd"></dd></div>
+          <div><dt>mean neighbours within R</dt><dd id="around"></dd></div>
+          <div><dt>steps since the start</dt><dd id="steps"></dd></div>
+          <div><dt>seed of the start</dt><dd id="seed"></dd></div>
+        </dl>
+        <details>
+          <summary>the model</summary>
+          <p>A particle of type i at distance d from one of type j is accelerated</p>
+          <p class="law">towards it by K · M<sub>ij</sub> / d² for r<sub>c</sub> &lt; d &lt; R<br />away from it by K · β r<sub>c</sub> / d³ for d &lt; r<sub>c</sub></p>
+          <p>A negative M<sub>ij</sub> repels. β is the repulsion at r<sub>c</sub> relative to the strongest possible attraction there. M is not symmetric in general, so action and reaction differ, momentum is not conserved and a cluster can propel itself.</p>
+          <ul>
+            <li>Friction: velocities lose 10 % per step, split into two substeps.</li>
+            <li>Within a substep the force between r<sub>c</sub> and R is averaged over the way the two particles move.</li>
+            <li>Periodic box of width 79 r<sub>c</sub>. Particles start at rest, uniformly random in a cube with 0.041 particles per r<sub>c</sub>³.</li>
+            <li>Random matrices: every entry uniform in −1 to 1, not filtered.</li>
+            <li>The one-sidedness is |M − Mᵀ|² / 4|M|²: 0 is symmetric, 1 antisymmetric.</li>
+            <li>The same link gives the same run. Slow devices run in slow motion, with the same time step.</li>
+          </ul>
+        </details>
+        <details>
+          <summary>what is drawn</summary>
+          <ul>
+            <li>Lines between two particles: attraction of at least 10 % of the strongest possible one, at most the 12 strongest per particle. They start in the color of the attracted particle and end in that of the attracting one.</li>
+            <li>White end: the attraction is one-sided. Brighter means a larger difference between M<sub>ij</sub> and M<sub>ji</sub>.</li>
+            <li>Pulses run in the direction of the attraction, faster for stronger ones.</li>
+            <li>Loose threads show where the force field is strong and roughly follow it. Their swinging is decoration, and in crowds only some are drawn.</li>
+            <li>Pink haze: strong field, all types together.</li>
+          </ul>
+        </details>
+        <div class="links">
+          <button class="link" id="reset">default settings</button>
+          <button class="link" id="link">copy link</button>
+        </div>
       </div>
     </aside>
 
@@ -216,9 +264,9 @@
         const canvas = $("world"), panel = $("panel"), hint = $("hint");
         const touch = matchMedia("(pointer: coarse)").matches, small = matchMedia("(max-width: 699px)").matches;
         const NAMES = { 2: ["red", "cyan"], 3: ["red", "green", "blue"], 4: ["red", "green", "cyan", "purple"] };
-        // The world everything started with. One row per color that feels it, one column per color that causes it
-        const ORIGINAL = {
-          count: touch ? 1000 : 2000, types: 4, reach: 4.9, repulsion: 4.38,
+        // M[i][j]: row i is accelerated, column j causes it
+        const DEFAULTS = {
+          count: touch ? 1000 : 2000, types: 4, reach: 4.9, repulsion: 4.38, seed: 1,
           rules: [0.18, -0.708, 0.003, -0.433, 0.576, 0.614, -0.648, -0.068, 0.98, 0.866, 0.057, 0.988, -0.807, 0.754, 0.457, 0.661],
         };
 
@@ -239,11 +287,14 @@
 
         /* ---------------- Controls ---------------- */
 
+        let seed = DEFAULTS.seed;
+        const newSeed = () => Math.floor(Math.random() * 1e6);
+        const restart = () => { sim.start(+$("count").value, seed); $("seed").textContent = seed; setPaused(false); measure(); };
         const sliders = {
-          count: { show: (v) => v.toLocaleString("en"), set: (v) => sim.start(v) },
-          types: { show: String, set: (v) => { sim.setTypes(v); if (v < 4) sim.randomRules(); else sim.rules.set(ORIGINAL.rules); sim.findPulls(); drawRules(); } },
+          count: { show: (v) => v.toLocaleString("en"), set: restart },
+          types: { show: String, set: (v) => { sim.types = v; restart(); drawRules(); } },
           reach: { show: (v) => v.toFixed(1), set: (v) => { sim.reach = v; sim.findPulls(); } },
-          repulsion: { show: (v) => v.toFixed(1), set: (v) => { sim.repulsion = v; } },
+          repulsion: { show: (v) => v.toFixed(2), set: (v) => { sim.repulsion = v; } },
         };
         function showSlider(id) {
           const input = $(id), v = +input.value;
@@ -257,61 +308,95 @@
           return `rgb(${k.map((v) => Math.round(255 * (0.3 + 0.7 * v))).join(" ")})`;
         }
 
-        const POINT = "hover a rule to read it, drag it up or down to change it";
-        const TAP = "disc: pulls, ring: pushes. Slide a rule up or down to change it";
-        function sentence(on, by) {
-          const v = sim.rules[on * 4 + by], names = NAMES[sim.types], other = on === by ? "its own kind" : names[by];
-          return Math.abs(v) < 0.005 ? `${names[on]} ignores ${other}` : `${names[on]} is ${v > 0 ? "pulled by" : "pushed away by"} ${other}, ${Math.abs(v).toFixed(2)}`;
+        const signed = (v) => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(2);
+        const HELP = "M: the row is accelerated by the column. Positive attracts, negative repels. Drag an entry up or down to change it.";
+        function sentence(i, j) {
+          const v = sim.rules[i * 4 + j], names = NAMES[sim.types], other = i === j ? names[i] + " (its own type)" : names[j];
+          return `M = ${signed(v)}: ${names[i]} is ${v > 0 ? "attracted by" : v < 0 ? "repelled by" : "not affected by"} ${other}` + (i === j ? "" : `. In return: ${signed(sim.rules[j * 4 + i])}`);
         }
 
-        // Keeps the fields while a rule is being dragged, so only new worlds build them again
         function drawRules() {
-          const box = $("rules"), n = sim.types;
-          box.replaceChildren(document.createElement("span"));
+          const box = $("rules"), n = sim.types, corner = document.createElement("span");
+          corner.className = "corner"; corner.textContent = "M";
+          box.replaceChildren(corner);
           box.style.gridTemplateColumns = `18px repeat(${n}, 1fr)`;
           const dot = (type) => { const e = document.createElement("span"); e.className = "dot"; e.style.background = color(type); e.title = NAMES[n][type]; return e; };
-          for (let by = 0; by < n; by++) box.append(dot(by));
-          for (let on = 0; on < n; on++) { box.append(dot(on)); for (let by = 0; by < n; by++) box.append(ruleField(on, by)); }
-          $("says").textContent = touch ? TAP : POINT;
+          for (let j = 0; j < n; j++) box.append(dot(j));
+          for (let i = 0; i < n; i++) { box.append(dot(i)); for (let j = 0; j < n; j++) box.append(entry(i, j)); }
+          $("says").textContent = HELP;
+          measure();
         }
-        function ruleField(on, by) {
-          const e = document.createElement("div"), mark = document.createElement("span"), k = on * 4 + by;
-          e.className = "rule"; e.tabIndex = 0; e.append(mark);
-          e.setAttribute("role", "slider"); e.setAttribute("aria-valuemin", -1); e.setAttribute("aria-valuemax", 1); e.setAttribute("aria-label", `${NAMES[sim.types][on]} feels ${NAMES[sim.types][by]}`);
+        function entry(i, j) {
+          const e = document.createElement("div"), k = i * 4 + j;
+          e.className = "rule"; e.tabIndex = 0;
+          e.setAttribute("role", "slider"); e.setAttribute("aria-valuemin", -1); e.setAttribute("aria-valuemax", 1); e.setAttribute("aria-label", `Effect of ${NAMES[sim.types][j]} on ${NAMES[sim.types][i]}`);
           const show = () => {
-            const v = sim.rules[k], size = 5 + 21 * Math.abs(v) + "px";
-            mark.style.cssText = `width:${size};height:${size};` + (v >= 0 ? `background:${color(by)}` : `border:2px solid ${color(by)}`);
-            e.setAttribute("aria-valuenow", v.toFixed(2)); e.setAttribute("aria-valuetext", sentence(on, by));
+            const v = sim.rules[k];
+            e.textContent = signed(v);
+            e.style.background = `rgb(${v >= 0 ? "57 135 229" : "217 100 35"} / ${0.08 + 0.72 * Math.abs(v)})`;
+            e.setAttribute("aria-valuenow", v.toFixed(2)); e.setAttribute("aria-valuetext", sentence(i, j));
           };
-          const say = () => { $("says").textContent = sentence(on, by); };
-          const set = (v) => { sim.rules[k] = Math.round(Math.min(Math.max(v, -1), 1) * 100) / 100; show(); say(); };
+          const say = () => { $("says").textContent = sentence(i, j); };
+          const set = (v) => { sim.rules[k] = Math.round(Math.min(Math.max(v, -1), 1) * 100) / 100; show(); say(); measure(); };
           let grab = null;
           e.addEventListener("pointerdown", (p) => { e.setPointerCapture(p.pointerId); grab = { y: p.clientY, v: sim.rules[k] }; say(); });
           e.addEventListener("pointermove", (p) => { if (grab) set(grab.v + (grab.y - p.clientY) / 80); });
           for (const end of ["pointerup", "pointercancel"]) e.addEventListener(end, () => { grab = null; });
           e.addEventListener("pointerenter", say); e.addEventListener("focus", say);
           e.addEventListener("keydown", (p) => {
-            const by_ = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[p.key];
-            if (by_) { p.preventDefault(); set(sim.rules[k] + by_); }
+            const change = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[p.key];
+            if (change) { p.preventDefault(); set(sim.rules[k] + change); }
           });
           show();
           return e;
         }
 
-        function setPaused(v) { paused = v; $("pause").textContent = v ? "play" : "pause"; }
-        function original() {
-          Object.assign(sim, { types: ORIGINAL.types, reach: ORIGINAL.reach, repulsion: ORIGINAL.repulsion }); sim.rules.set(ORIGINAL.rules);
-          for (const id in sliders) { $(id).value = ORIGINAL[id]; showSlider(id); }
-          sim.start(ORIGINAL.count); drawRules(); setPaused(false);
+        function measure() {
+          $("odd").textContent = sim.oneSidedness().toFixed(2);
+          $("around").textContent = sim.meanNeighbours().toFixed(1);
+          $("steps").textContent = Math.floor(sim.steps / 2).toLocaleString("en");
         }
-        function open(v) { panel.classList.toggle("closed", !v); $("toggle").textContent = v ? "hide" : "rules"; $("toggle").setAttribute("aria-expanded", v); }
+        setInterval(measure, 500);
 
-        $("random").addEventListener("click", () => { sim.randomRules(); sim.start(sim.count); drawRules(); setPaused(false); });
-        $("again").addEventListener("click", () => { sim.start(sim.count); setPaused(false); });
+        function setPaused(v) { paused = v; $("pause").textContent = v ? "play" : "pause"; }
+        function load(world) {
+          Object.assign(sim, { types: world.types, reach: world.reach, repulsion: world.repulsion }); sim.rules.set(world.rules); seed = world.seed;
+          for (const id in sliders) { $(id).value = world[id]; showSlider(id); }
+          restart(); drawRules();
+        }
+
+        // A link holds everything that a run depends on
+        function toLink() {
+          const n = sim.types, m = [];
+          for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) m.push(+sim.rules[i * 4 + j].toFixed(3));
+          return location.href.split("#")[0] + "#" + new URLSearchParams({ N: sim.count, types: n, R: sim.reach, beta: sim.repulsion, seed, M: m.join(",") });
+        }
+        function fromLink() {
+          const q = new URLSearchParams(location.hash.slice(1));
+          if (!q.has("M")) return null;
+          const number = (key, low, high) => { const v = q.has(key) ? Number(q.get(key)) : NaN; return v >= low && v <= high ? v : NaN; };
+          const w = { count: Math.round(number("N", 200, 3000) / 100) * 100, types: Math.round(number("types", 2, 4)), reach: number("R", 2.5, 4.9), repulsion: number("beta", 3, 9), seed: Math.round(number("seed", 0, 4294967295)), rules: new Array(16).fill(0) };
+          const m = q.get("M").split(",").map(Number), n = w.types;
+          if (Object.values(w).includes(NaN) || m.length !== n * n || !m.every((v) => Math.abs(v) <= 1)) return null;
+          m.forEach((v, k) => { w.rules[Math.floor(k / n) * 4 + k % n] = v; });
+          return w;
+        }
+        function open(v) { panel.classList.toggle("closed", !v); $("toggle").textContent = v ? "hide" : "settings"; $("toggle").setAttribute("aria-expanded", v); }
+
+        $("random").addEventListener("click", () => { sim.randomRules(newSeed()); restart(); drawRules(); });
+        $("fresh").addEventListener("click", () => { seed = newSeed(); restart(); });
+        $("again").addEventListener("click", restart);
         $("pause").addEventListener("click", () => setPaused(!paused));
-        $("reset").addEventListener("click", original);
+        $("reset").addEventListener("click", () => { history.replaceState(null, "", location.pathname); load(DEFAULTS); });
+        $("link").addEventListener("click", async () => {
+          history.replaceState(null, "", toLink());
+          let text = "copied";
+          try { await navigator.clipboard.writeText(location.href); } catch { text = "link is in the address bar"; }
+          $("link").textContent = text; setTimeout(() => { $("link").textContent = "copy link"; }, 2000);
+        });
+        addEventListener("hashchange", () => { const w = fromLink(); if (w) load(w); });
         $("toggle").addEventListener("click", () => open(panel.classList.contains("closed")));
-        original(); open(!small);
+        load(fromLink() || DEFAULTS); open(!small);
 
         /* ---------------- Camera ---------------- */
 
@@ -344,7 +429,7 @@
         /* ---------------- Loop ---------------- */
 
         // Slow graphics cards get fewer pixels
-        let quality = 1, slow = 0, last = 0, seconds = 0, lost = false;
+        let quality = 1, slow = 0, last = 0, begin = 0, seconds = 0, lost = false;
         canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost = true; });
         canvas.addEventListener("webglcontextrestored", () => { view = new View(canvas); lost = false; });
 
@@ -353,8 +438,9 @@
           if (lost) return;
           const real = (now - last) / 1000, passed = Math.min(real, 0.1);
           last = now;
-          // Counted in seconds. A single long pause is only a tab that was in the background
-          if (real > 0.024 && real < 1) slow += real; else slow = Math.max(slow - passed, 0);
+          begin = begin || now;
+          // Counted in seconds, not while the page is still loading. A single long pause is only a tab that was in the background
+          if (real > 0.024 && real < 1 && now - begin > 3000) slow += real; else slow = Math.max(slow - passed, 0);
           if (slow > 1.2 && quality > 0.5) { quality *= 0.75; slow = 0; }
           if (!paused) sim.advance(passed);
           seconds = (seconds + passed) % 300;
