@@ -59,7 +59,7 @@ class Sim {
 
   // Runs the steps that fit into the elapsed time. A slow computer gets slow motion instead of a frozen page
   advance(seconds) {
-    this.clock = Math.min(this.clock + seconds, 3.99 / Sim.RATE);
+    this.clock = Math.min(this.clock + seconds, 8.99 / Sim.RATE);
     const begin = performance.now();
     let steps = 0;
     while (this.clock >= 1 / Sim.RATE) {
@@ -248,15 +248,6 @@ class Sim {
     const random = Sim.random(seed);
     for (let i = 0; i < 16; i++) this.rules[i] = Math.round((random() * 2 - 1) * 100) / 100;
   }
-
-  // Share of M that breaks action = reaction: |M - M^T|^2 / (4 |M|^2), 0 symmetric to 1 antisymmetric
-  oneSidedness() {
-    let odd = 0, all = 0;
-    for (let i = 0; i < this.types; i++) for (let j = 0; j < this.types; j++) { const m = this.rules[i * 4 + j]; odd += (m - this.rules[j * 4 + i]) ** 2; all += m * m; }
-    return all ? odd / (4 * all) : 0;
-  }
-
-  meanNeighbours() { let sum = 0; for (let i = 0; i < this.count; i++) sum += this.crowd[i]; return sum / this.count; }
 }
 
 if (typeof module !== "undefined") module.exports = Sim;

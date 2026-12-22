@@ -95,7 +95,6 @@
 
       /* The matrix: blue attracts, orange repels */
       .rules { display: grid; gap: 3px; }
-      .rules .corner { place-self: center; color: var(--muted); font-size: 11px; }
       .rules .dot { width: 11px; height: 11px; border-radius: 50%; place-self: center; }
       .rule { height: 34px; padding: 0; border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
       .rule:hover { border-color: rgba(255, 255, 255, 0.55); }
@@ -107,16 +106,13 @@
       .entry .top, .entry .ends { display: flex; justify-content: space-between; }
       .entry .top output { font-variant-numeric: tabular-nums; }
       .entry .ends { color: var(--muted); font-size: 11px; }
-      .entry .link { margin-top: 8px; white-space: normal; text-align: left; }
+      .entry .link { margin-top: 8px; font-size: 11px; white-space: normal; text-align: left; }
       #strength { --fill: 0%; }
       #strength::-webkit-slider-runnable-track { background: linear-gradient(90deg, rgb(217 100 35), #33333d 50%, rgb(57 135 229)); }
       #strength::-moz-range-track { background: linear-gradient(90deg, rgb(217 100 35), #33333d 50%, rgb(57 135 229)); }
       #strength::-moz-range-progress { background: none; }
 
-      .measured { margin: 12px 0; font-size: 12px; }
-      .measured div { display: flex; justify-content: space-between; }
-      .measured dt { color: var(--muted); }
-      h2 { font-size: 13px; font-weight: inherit; margin-bottom: 8px; }
+      h2 { font-size: 13px; font-weight: inherit; margin: 14px 0 8px; }
       .palettes { display: flex; gap: 6px; margin-bottom: 12px; }
       .palettes button { flex: 1; height: 26px; padding: 0; border-radius: 6px; }
       .pickers { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 14px; }
@@ -222,16 +218,11 @@
           <div class="ends"><span>repels</span><span>no effect</span><span>attracts</span></div>
           <button class="link" id="mirror"></button>
         </div>
-        <label class="slider"><span class="name">particles N <output></output></span><input type="range" id="count" min="200" max="3000" step="100" /></label>
-        <label class="slider"><span class="name">types <output></output></span><input type="range" id="types" min="2" max="4" step="1" /></label>
-        <label class="slider"><span class="name"><span>range R / r<sub>c</sub></span> <output></output></span><input type="range" id="reach" min="2.5" max="4.9" step="0.1" /></label>
-        <label class="slider"><span class="name">core repulsion β <output></output></span><input type="range" id="repulsion" min="3" max="9" step="0.01" /></label>
-        <dl class="measured">
-          <div><dt>one-sidedness of M</dt><dd id="odd"></dd></div>
-          <div><dt>mean neighbours within R</dt><dd id="around"></dd></div>
-          <div><dt>steps since the start</dt><dd id="steps"></dd></div>
-          <div><dt>seed of the start</dt><dd id="seed"></dd></div>
-        </dl>
+        <label class="slider"><span class="name">particles <output></output></span><input type="range" id="count" min="200" max="3000" step="100" /></label>
+        <label class="slider"><span class="name">number of colors <output></output></span><input type="range" id="types" min="2" max="4" step="1" /></label>
+        <label class="slider"><span class="name">how far they feel <output></output></span><input type="range" id="reach" min="2.5" max="4.9" step="0.1" /></label>
+        <label class="slider"><span class="name">personal space <output></output></span><input type="range" id="repulsion" min="3" max="9" step="0.01" /></label>
+        <label class="slider"><span class="name">speed <output></output></span><input type="range" id="speed" min="0.1" max="3" step="0.1" /></label>
         <h2>colors</h2>
         <div class="palettes" id="palettes"></div>
         <div class="pickers" id="pickers"></div>
@@ -244,8 +235,8 @@
 
     <div class="hint" id="hint"><span id="hint-text">click a cluster to blow it up, drag to turn, scroll to zoom</span></div>
 
-    <script src="particles/sim.js?v=3"></script>
-    <script src="particles/view.js?v=3"></script>
+    <script src="particles/sim.js?v=4"></script>
+    <script src="particles/view.js?v=4"></script>
     <script>
       (() => {
         "use strict";
@@ -265,7 +256,7 @@
         };
         // M[i][j]: row i is accelerated, column j causes it
         const DEFAULTS = {
-          count: touch ? 1000 : 2000, types: 4, reach: 4.9, repulsion: 4.38, seed: 1, colors: PALETTES.original,
+          count: touch ? 1000 : 2000, types: 4, reach: 4.9, repulsion: 4.38, seed: 1, speed: 1, colors: PALETTES.original,
           rules: [0.18, -0.708, 0.003, -0.433, 0.576, 0.614, -0.648, -0.068, 0.98, 0.866, 0.057, 0.988, -0.807, 0.754, 0.457, 0.661],
         };
 
@@ -286,16 +277,15 @@
 
         /* ---------------- Controls ---------------- */
 
-        let seed = DEFAULTS.seed;
+        let seed = DEFAULTS.seed, speed = 1;
         const newSeed = () => Math.floor(Math.random() * 1e6);
-        const restart = () => { sim.start(+$("count").value, seed); $("seed").textContent = seed; setPaused(false); measure(); };
-        // From here on, the link no longer leads to this run
-        const altered = () => { if (sim.steps) $("seed").textContent = `${seed}, altered since`; };
+        const restart = () => { sim.start(+$("count").value, seed); setPaused(false); };
         const sliders = {
           count: { show: (v) => v.toLocaleString("en"), set: restart },
           types: { show: String, set: (v) => { sim.types = v; restart(); drawRules(); } },
-          reach: { show: (v) => v.toFixed(1), set: (v) => { altered(); sim.reach = v; sim.findPulls(); } },
-          repulsion: { show: (v) => v.toFixed(2), set: (v) => { altered(); sim.repulsion = v; } },
+          reach: { show: (v) => v.toFixed(1), set: (v) => { sim.reach = v; sim.findPulls(); } },
+          repulsion: { show: (v) => v.toFixed(1), set: (v) => { sim.repulsion = v; } },
+          speed: { show: (v) => v.toFixed(1) + "×", set: (v) => { speed = v; } },
         };
         function showSlider(id) {
           const input = $(id), v = +input.value;
@@ -329,9 +319,8 @@
         // The entry that the slider changes: row i is accelerated by column j
         const chosen = { i: 1, j: 0 };
         function drawRules() {
-          const box = $("rules"), n = sim.types, corner = document.createElement("span");
-          corner.className = "corner"; corner.textContent = "M";
-          box.replaceChildren(corner);
+          const box = $("rules"), n = sim.types;
+          box.replaceChildren(document.createElement("span"));
           box.style.gridTemplateColumns = `18px repeat(${n}, 1fr)`;
           for (let j = 0; j < n; j++) box.append(dot(j));
           for (let i = 0; i < n; i++) {
@@ -344,7 +333,6 @@
             }
           }
           choose(Math.min(chosen.i, n - 1), Math.min(chosen.j, n - 1));
-          measure();
         }
         function choose(i, j) { chosen.i = i; chosen.j = j; showRules(); }
         function showRules() {
@@ -363,19 +351,12 @@
           $("mirror").style.visibility = i === j ? "hidden" : "";
           $("mirror").replaceChildren("in return ", dot(j), ` is ${acts(back)} `, dot(i), ` ${signed(back)}`);
         }
-        $("strength").addEventListener("input", () => { altered(); sim.rules[chosen.i * 4 + chosen.j] = +$("strength").value; showRules(); measure(); });
+        $("strength").addEventListener("input", () => { sim.rules[chosen.i * 4 + chosen.j] = +$("strength").value; showRules(); });
         $("mirror").addEventListener("click", () => choose(chosen.j, chosen.i));
-
-        function measure() {
-          $("odd").textContent = sim.oneSidedness().toFixed(2);
-          $("around").textContent = sim.meanNeighbours().toFixed(1);
-          $("steps").textContent = Math.floor(sim.steps / 2).toLocaleString("en");
-        }
-        setInterval(measure, 500);
 
         function setPaused(v) { paused = v; $("pause").textContent = v ? "play" : "pause"; }
         function load(world) {
-          Object.assign(sim, { types: world.types, reach: world.reach, repulsion: world.repulsion }); sim.rules.set(world.rules); seed = world.seed;
+          Object.assign(sim, { types: world.types, reach: world.reach, repulsion: world.repulsion }); sim.rules.set(world.rules); seed = world.seed; speed = world.speed;
           for (const id in sliders) { $(id).value = world[id]; showSlider(id); }
           setColors(world.colors); restart(); drawRules();
         }
@@ -390,7 +371,7 @@
           const q = new URLSearchParams(location.hash.slice(1));
           if (!q.has("M")) return null;
           const number = (key, low, high) => { const v = q.has(key) ? Number(q.get(key)) : NaN; return v >= low && v <= high ? v : NaN; };
-          const w = { count: Math.round(number("N", 200, 3000) / 100) * 100, types: Math.round(number("types", 2, 4)), reach: number("R", 2.5, 4.9), repulsion: number("beta", 3, 9), seed: Math.round(number("seed", 0, 4294967295)), rules: new Array(16).fill(0), colors: PALETTES.original };
+          const w = { count: Math.round(number("N", 200, 3000) / 100) * 100, types: Math.round(number("types", 2, 4)), reach: number("R", 2.5, 4.9), repulsion: number("beta", 3, 9), seed: Math.round(number("seed", 0, 4294967295)), speed: 1, rules: new Array(16).fill(0), colors: PALETTES.original };
           const m = q.get("M").split(",").map(Number), n = w.types;
           if (Object.values(w).includes(NaN) || m.length !== n * n || !m.every((v) => Math.abs(v) <= 1)) return null;
           const c = (q.get("C") || "").split(",");
@@ -425,7 +406,7 @@
         const zoom = (k) => { look.goal = Math.min(Math.max(look.goal * k, 5), 60); };
         /* Blowing up: a click on a cluster, or all of them */
         let glitterTime = 0;
-        function blowUp(list, pieces) { if (list.length) { altered(); view.burst(sim, list, sim.explode(list), pieces, glitterTime); } }
+        function blowUp(list, pieces) { if (list.length) { view.burst(sim, list, sim.explode(list), pieces, glitterTime); } }
         function blowUpAt(px, py) {
           const c = camera(), f = canvas.clientHeight / 2 / Math.tan(c.angle / 2), dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
           let best = -1, least = Infinity;
@@ -482,8 +463,9 @@
           // Counted in seconds, not while the page is still loading. A single long pause is only a tab that was in the background
           if (real > 0.024 && real < 1 && now - begin > 3000) slow += real; else slow = Math.max(slow - passed, 0);
           if (slow > 1.2 && quality > 0.5) { quality *= 0.75; slow = 0; }
-          if (!paused) sim.advance(passed);
-          seconds = (seconds + passed) % 300; glitterTime += passed;
+          if (!paused) sim.advance(passed * speed);
+          // Slow motion slows down the threads and the glitter too
+          seconds = (seconds + passed * Math.min(speed, 1)) % 300; glitterTime += passed * Math.min(speed, 1);
           if (look.spin) look.turn += passed * 0.05;
           look.away += (look.goal - look.away) * (1 - Math.exp(-passed * 10));
           const density = Math.min(devicePixelRatio || 1, touch ? 1.5 : 1.25) * quality;
